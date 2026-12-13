@@ -1,0 +1,33 @@
+version: 2
+
+sources:
+  - name: urbancart
+    description: Raw CSV extracts loaded with COPY INTO. Every source column is VARCHAR; typing happens in staging.
+    database: URBANCART
+    schema: RAW
+    loaded_at_field: _loaded_at
+    tables:
+      - name: customers
+        identifier: CUSTOMERS
+      - name: products
+        identifier: PRODUCTS
+      - name: stores
+        identifier: STORES
+      - name: promotions
+        identifier: PROMOTIONS
+      - name: sales_orders
+        identifier: SALES_ORDERS
+      - name: sales_order_lines
+        identifier: SALES_ORDER_LINES
+        description: 2024 and 2025 files plus deltas, one table.
+      - name: payments
+        identifier: PAYMENTS
+      - name: shipments
+        identifier: SHIPMENTS
+      - name: returns
+        identifier: RETURNS
+      - name: inventory_weekly_snapshot
+        identifier: INVENTORY_WEEKLY_SNAPSHOT
+      - name: web_events
+        identifier: WEB_EVENTS
+        description: Q1-Q4 2025 files, one table.
