@@ -1,0 +1,33 @@
+name: urbancart
+version: 1.0.0
+config-version: 2
+profile: urbancart
+
+model-paths: ["models"]
+seed-paths: ["seeds"]
+snapshot-paths: ["snapshots"]
+macro-paths: ["macros"]
+test-paths: ["tests"]
+analysis-paths: ["analyses"]
+clean-targets: ["target", "dbt_packages"]
+
+models:
+  urbancart:
+    staging:
+      +schema: staging
+      +materialized: view
+    intermediate:
+      +schema: intermediate
+      +materialized: view
+    marts:
+      +schema: marts
+      +materialized: table
+
+seeds:
+  urbancart:
+    +schema: seeds
+    state_region_mapping:
+      +column_types:
+        state_name: varchar
+        state_code: varchar(2)
+        region: varchar
