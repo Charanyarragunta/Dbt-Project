@@ -1,0 +1,67 @@
+version: 2
+
+sources:
+  - name: urbancart
+    description: Raw CSV extracts landed with COPY INTO. Every source column is VARCHAR; _loaded_at, _source_file and _source_row are added at load. Never edited after load.
+    database: URBANCART
+    schema: RAW
+    config:
+      freshness:
+        warn_after: {count: 2, period: day}
+        error_after: {count: 7, period: day}
+    tables:
+      - name: customers
+        identifier: CUSTOMERS
+        description: "CRM customer records (two CRM versions; some people registered twice). Grain: customer record."
+        config:
+          loaded_at_field: "try_to_timestamp_ntz(_extracted_at)"
+      - name: products
+        identifier: PRODUCTS
+        description: "ERP product versions; mrp is text, product_attributes is JSON. Grain: product version."
+        config:
+          loaded_at_field: "try_to_timestamp_ntz(_extracted_at)"
+      - name: stores
+        identifier: STORES
+        description: "ERP store master; open_date YYYY-MM-DD, close_date DD-MM-YYYY. Grain: store."
+        config:
+          loaded_at_field: "try_to_timestamp_ntz(_extracted_at)"
+      - name: promotions
+        identifier: PROMOTIONS
+        description: "Marketing promo codes (PCT or FLAT, min order value, cap). Grain: promo code."
+        config:
+          loaded_at_field: "try_to_timestamp_ntz(_extracted_at)"
+      - name: sales_orders
+        identifier: SALES_ORDERS
+        description: "POS + e-commerce order change records (CDC); store timestamps IST, web/app UTC. Grain: order change."
+        config:
+          loaded_at_field: "try_to_timestamp_ntz(_extracted_at)"
+      - name: sales_order_lines
+        identifier: SALES_ORDER_LINES
+        description: "Order lines; 2024 + 2025 files and deltas in one table. Grain: order line."
+        config:
+          loaded_at_field: "try_to_timestamp_ntz(_extracted_at)"
+      - name: payments
+        identifier: PAYMENTS
+        description: "Payment gateway events: attempts, successes, refunds (negative). Grain: payment event."
+        config:
+          loaded_at_field: "try_to_timestamp_ntz(_extracted_at)"
+      - name: shipments
+        identifier: SHIPMENTS
+        description: "Logistics shipments, online orders only. Grain: shipment."
+        config:
+          loaded_at_field: "try_to_timestamp_ntz(_extracted_at)"
+      - name: returns
+        identifier: RETURNS
+        description: "Returns portal. Grain: returned line."
+        config:
+          loaded_at_field: "try_to_timestamp_ntz(_extracted_at)"
+      - name: inventory_weekly_snapshot
+        identifier: INVENTORY_WEEKLY_SNAPSHOT
+        description: "WMS weekly stock, 40 stores x top 400 products, Mondays. Grain: store x product x week."
+        config:
+          loaded_at_field: "try_to_timestamp_ntz(_extracted_at)"
+      - name: web_events
+        identifier: WEB_EVENTS
+        description: "Clickstream, Q1-Q4 2025 files; event_ts_ms epoch ms UTC, event_properties JSON. Grain: event."
+        config:
+          loaded_at_field: "try_to_timestamp_ntz(_ingested_at)"

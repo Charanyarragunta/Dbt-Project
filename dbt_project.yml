@@ -11,6 +11,10 @@ test-paths: ["tests"]
 analysis-paths: ["analyses"]
 clean-targets: ["target", "dbt_packages"]
 
+vars:
+  reporting_timezone: Asia/Kolkata
+  unknown_key: "-1"
+
 models:
   urbancart:
     staging:
@@ -20,8 +24,12 @@ models:
       +schema: intermediate
       +materialized: view
     marts:
-      +schema: marts
-      +materialized: table
+      core:
+        +schema: marts
+        +materialized: table
+      reporting:
+        +schema: reporting
+        +materialized: table
 
 seeds:
   urbancart:
@@ -31,3 +39,20 @@ seeds:
         state_name: varchar
         state_code: varchar(2)
         region: varchar
+    raw_file_row_counts:
+      +column_types:
+        source_table: varchar
+        source_file: varchar
+        expected_rows: number
+    finance_control_totals:
+      +column_types:
+        period: varchar
+        load_state: varchar
+        start_date: date
+        end_date: date
+        valid_orders: number
+        gross_sales: number(18,2)
+        discounts: number(18,2)
+        net_sales: number(18,2)
+        returns_value: number(18,2)
+        net_sales_after_returns: number(18,2)

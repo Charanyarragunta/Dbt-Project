@@ -1,0 +1,9 @@
+snapshots:
+  - name: snp_customers
+    description: SCD2 history of each merged customer (tier, address, status and contact changes). One row per customer version.
+    relation: ref('int_customers')
+    config:
+      schema: snapshots
+      unique_key: customer_id
+      strategy: timestamp
+      updated_at: updated_at

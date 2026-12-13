@@ -1,7 +1,7 @@
 with source as (
 
     select * from {{ source('urbancart', 'shipments') }}
-    {{ dedupe('shipment_id') }}
+    {{ dedupe('shipment_id', 'try_to_timestamp_ntz(_extracted_at) desc') }}
 
 ),
 
