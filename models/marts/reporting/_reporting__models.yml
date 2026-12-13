@@ -1,0 +1,248 @@
+version: 2
+
+models:
+  - name: mart_daily_sales
+    description: "Net sales by IST order date x channel x store x category (Power BI). Valid orders only."
+    data_tests:
+      - dbt_utils.unique_combination_of_columns:
+          arguments:
+            combination_of_columns: ["order_date", "channel", "store_key", "category"]
+      - dbt_utils.expression_is_true:
+          arguments:
+            expression: "abs(net_sales - (gross_sales - discounts)) < 0.015"
+    columns:
+      - name: order_date
+        description: "Order date in IST (reporting date)."
+      - name: date_key
+        description: "Date key YYYYMMDD of the fact date; -1 = Unknown."
+      - name: channel
+        description: "Sales channel: STORE, WEB or APP."
+      - name: store_key
+        description: "Surrogate key of the store (WEB / APP rows for online); -1 = Unknown."
+      - name: store_id
+        description: "Store identifier; WEB / APP for online channels in dims and facts."
+      - name: store_name
+        description: "Store name."
+      - name: region
+        description: "Sales region (North, South, East, West, Central; Online for WEB/APP)."
+      - name: category
+        description: "Product category; 'No valid lines' for valid orders without any valid line."
+      - name: orders
+        description: "Distinct valid orders."
+      - name: units
+        description: "Units on valid lines."
+      - name: gross_sales
+        description: "Sum of quantity x unit_price over valid lines."
+      - name: discounts
+        description: "Sum of line discounts over valid lines."
+      - name: net_sales
+        description: "gross_sales - discounts (headline revenue)."
+        data_tests:
+          - not_null
+      - name: returns_value
+        description: "Value of APPROVED returns: (gross - discount) x quantity returned / quantity, attributed to the original order date."
+      - name: net_sales_after_returns
+        description: "net_sales - returns_value."
+      - name: avg_order_value
+        description: "Net sales / valid orders."
+      - name: net_sales_same_day_last_year
+        description: "Net sales for the same date one year earlier, same channel, store and category."
+  - name: mart_customer_360
+    description: "One row per current customer: lifetime value, recency, RFM scores and segment (Power BI)."
+    columns:
+      - name: customer_key
+        description: "Surrogate key of the customer version valid at the time; -1 = Unknown."
+      - name: customer_id
+        description: "Customer identifier. In intermediate and marts: the surviving customer_id after merging CRM records that share an email."
+        data_tests:
+          - unique
+          - not_null
+      - name: full_name
+        description: "First and last name, proper case."
+      - name: email
+        description: "Email, lower-cased and trimmed."
+      - name: city
+        description: "City, standard name (aliases such as Bangalore, Bombay, Gurgaon mapped)."
+      - name: state
+        description: "State name."
+      - name: region
+        description: "Sales region (North, South, East, West, Central; Online for WEB/APP)."
+      - name: loyalty_tier
+        description: "Loyalty tier: Bronze, Silver, Gold or Platinum."
+      - name: age_band
+        description: "Age band computed from date_of_birth as of today."
+      - name: signup_date
+        description: "Signup date."
+      - name: merged_customer_ids
+        description: "Comma-separated CRM customer_ids merged into this customer, earliest signup first."
+      - name: first_order_date
+        description: "First valid order date."
+      - name: last_order_date
+        description: "Latest valid order date."
+      - name: lifetime_orders
+        description: "Valid orders."
+      - name: lifetime_net_sales
+        description: "Net sales over valid orders."
+      - name: avg_order_value
+        description: "Net sales / valid orders."
+      - name: days_since_last_order
+        description: "Days from the last order to the latest order date in the data."
+      - name: preferred_channel
+        description: "Channel with the highest net sales."
+      - name: preferred_category
+        description: "Category with the highest net sales."
+      - name: return_rate_pct
+        description: "Approved returned units / units bought x 100."
+      - name: recency_score
+        description: "Recency score 1-5 (5 = most recent)."
+        data_tests:
+          - dbt_expectations.expect_column_values_to_be_between:
+              arguments:
+                min_value: 1
+                max_value: 5
+      - name: frequency_score
+        description: "Frequency score 1-5 (5 = most orders)."
+        data_tests:
+          - dbt_expectations.expect_column_values_to_be_between:
+              arguments:
+                min_value: 1
+                max_value: 5
+      - name: monetary_score
+        description: "Monetary score 1-5 (5 = highest net sales)."
+        data_tests:
+          - dbt_expectations.expect_column_values_to_be_between:
+              arguments:
+                min_value: 1
+                max_value: 5
+      - name: segment
+        description: "RFM segment: Champions, Loyal, At Risk, Hibernating or New."
+        data_tests:
+          - not_null
+          - accepted_values:
+              arguments:
+                values: ["Champions", "Loyal", "At Risk", "Hibernating", "New"]
+  - name: mart_delivery_performance
+    description: "Delivery performance by ship month x carrier x ship-to city (Power BI)."
+    data_tests:
+      - dbt_utils.unique_combination_of_columns:
+          arguments:
+            combination_of_columns: ["ship_month_date", "carrier", "ship_to_city"]
+    columns:
+      - name: ship_month_date
+        description: "First day of the ship month."
+      - name: carrier
+        description: "Courier, standard name."
+        data_tests:
+          - accepted_values:
+              arguments:
+                values: ["Delhivery", "Ekart", "BlueDart", "XpressBees", "Shadowfax"]
+      - name: ship_to_city
+        description: "Destination city."
+      - name: shipments
+        description: "Shipments."
+      - name: delivered
+        description: "Delivered shipments."
+      - name: on_time
+        description: "Delivered on or before the promised date."
+      - name: on_time_pct
+        description: "on_time / delivered (trusted timestamps) x 100."
+        data_tests:
+          - dbt_expectations.expect_column_values_to_be_between:
+              arguments:
+                min_value: 0
+                max_value: 100
+      - name: avg_delivery_days
+        description: "Average ship-to-delivery days."
+      - name: p90_delivery_days
+        description: "90th percentile ship-to-delivery days."
+      - name: rto_count
+        description: "Shipments returned to origin."
+      - name: in_transit_count
+        description: "Shipments still in transit."
+      - name: data_issue_count
+        description: "Shipments delivered before shipped."
+  - name: mart_conversion_funnel
+    description: "Online conversion funnel by session date x device x utm_source (Power BI)."
+    data_tests:
+      - dbt_utils.unique_combination_of_columns:
+          arguments:
+            combination_of_columns: ["session_start_date", "device", "utm_source"]
+    columns:
+      - name: session_start_date
+        description: "Session start date (IST)."
+      - name: device
+        description: "Device: android, ios, mobile_web or desktop."
+      - name: utm_source
+        description: "Marketing source (first in the session; (none) when absent)."
+      - name: sessions
+        description: "Sessions."
+      - name: sessions_with_product_view
+        description: "Sessions with at least one product view."
+      - name: sessions_with_add_to_cart
+        description: "Sessions with at least one add-to-cart."
+      - name: sessions_with_checkout
+        description: "Sessions that began checkout."
+      - name: sessions_with_purchase
+        description: "Sessions with a purchase."
+      - name: view_rate_pct
+        description: "Sessions with product view / sessions x 100."
+        data_tests:
+          - dbt_expectations.expect_column_values_to_be_between:
+              arguments:
+                min_value: 0
+                max_value: 100
+      - name: view_to_cart_pct
+        description: "Add-to-cart sessions / product-view sessions x 100."
+      - name: cart_to_checkout_pct
+        description: "Checkout sessions / add-to-cart sessions x 100."
+      - name: checkout_to_purchase_pct
+        description: "Purchase sessions / checkout sessions x 100."
+      - name: overall_conversion_pct
+        description: "Purchase sessions / sessions x 100."
+        data_tests:
+          - dbt_expectations.expect_column_values_to_be_between:
+              arguments:
+                min_value: 0
+                max_value: 100
+  - name: mart_inventory_health
+    description: "Weekly inventory health by week x store x category for the top products (Power BI)."
+    data_tests:
+      - dbt_utils.unique_combination_of_columns:
+          arguments:
+            combination_of_columns: ["week_start_date", "store_key", "category"]
+    columns:
+      - name: week_start_date
+        description: "Monday of the week."
+      - name: store_key
+        description: "Surrogate key of the store (WEB / APP rows for online); -1 = Unknown."
+      - name: store_id
+        description: "Store identifier; WEB / APP for online channels in dims and facts."
+      - name: store_name
+        description: "Store name."
+      - name: region
+        description: "Sales region (North, South, East, West, Central; Online for WEB/APP)."
+      - name: category
+        description: "Product category, standard name (8 categories)."
+      - name: skus_tracked
+        description: "Products in the snapshot."
+        data_tests:
+          - not_null
+      - name: stockout_skus
+        description: "Products with 0 on hand."
+      - name: stockout_pct
+        description: "stockout_skus / skus_tracked x 100."
+        data_tests:
+          - dbt_expectations.expect_column_values_to_be_between:
+              arguments:
+                min_value: 0
+                max_value: 100
+      - name: below_reorder_skus
+        description: "Products below their reorder point."
+      - name: negative_stock_skus
+        description: "Products the WMS reported with negative stock."
+      - name: units_on_hand
+        description: "Units on hand."
+      - name: avg_weekly_units_sold_last_4_weeks
+        description: "Average weekly store units sold over the 4 weeks before the snapshot."
+      - name: weeks_of_cover
+        description: "units_on_hand / avg weekly units sold over the last 4 weeks."

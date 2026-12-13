@@ -1,0 +1,269 @@
+version: 2
+
+models:
+  - name: int_customer_id_map
+    description: "Maps every CRM customer_id to the surviving customer_id of its person (merge by email; earliest signup wins)."
+    columns:
+      - name: source_customer_id
+        description: "customer_id as it appears in the source record, before merging."
+        data_tests:
+          - unique
+          - not_null
+      - name: customer_id
+        description: "Customer identifier. In intermediate and marts: the surviving customer_id after merging CRM records that share an email."
+        data_tests:
+          - not_null
+      - name: person_key
+        description: "Merge key: normalised email, or no-email:<customer_id> when the record has no email."
+  - name: int_customers
+    description: "One row per person after merging CRM records by email. Attributes from the most recently updated record; signup from the earliest. Source of snp_customers."
+    columns:
+      - name: customer_id
+        description: "Customer identifier. In intermediate and marts: the surviving customer_id after merging CRM records that share an email."
+        data_tests:
+          - unique
+          - not_null
+      - name: first_name
+        description: "First name, trimmed and proper case."
+      - name: last_name
+        description: "Last name, trimmed and proper case."
+      - name: full_name
+        description: "First and last name, proper case."
+      - name: email
+        description: "Email, lower-cased and trimmed."
+      - name: phone_number
+        description: "Phone as 10 digits without country prefix."
+      - name: gender
+        description: "Gender code: M, F, O (other) or U (unknown)."
+      - name: date_of_birth
+        description: "Date of birth; NULL when missing or a placeholder (1900-01-01)."
+      - name: city
+        description: "City, standard name (aliases such as Bangalore, Bombay, Gurgaon mapped)."
+      - name: state_code
+        description: "Two-letter state code from the state_region_mapping seed."
+      - name: state_name
+        description: "State name from the state_region_mapping seed."
+      - name: region
+        description: "Sales region (North, South, East, West, Central; Online for WEB/APP)."
+      - name: pincode
+        description: "Postal code."
+      - name: loyalty_tier
+        description: "Loyalty tier: Bronze, Silver, Gold or Platinum."
+      - name: is_marketing_opt_in
+        description: "True if the customer opted in to marketing."
+      - name: account_status
+        description: "CRM account status: ACTIVE, INACTIVE or BLOCKED."
+      - name: source_system
+        description: "CRM version the record came from (CRM_V1 or CRM_V2)."
+      - name: signed_up_at
+        description: "Signup timestamp (earliest across merged records in intermediate)."
+      - name: merged_customer_ids
+        description: "Comma-separated CRM customer_ids merged into this customer, earliest signup first."
+      - name: source_record_count
+        description: "Number of CRM records merged into this customer."
+      - name: is_merged
+        description: "True if more than one CRM record was merged into this customer."
+      - name: updated_at
+        description: "Last update of the source record."
+      - name: _loaded_at
+        description: "When the row was loaded into RAW by COPY INTO."
+  - name: int_orders
+    description: "Current state of every order with validity flags, surviving customer and totals summed from valid lines."
+    columns:
+      - name: order_id
+        description: "Order identifier."
+        data_tests:
+          - unique
+          - not_null
+      - name: source_customer_id
+        description: "customer_id as it appears in the source record, before merging."
+      - name: customer_id
+        description: "Customer identifier. In intermediate and marts: the surviving customer_id after merging CRM records that share an email."
+      - name: has_unknown_customer
+        description: "True when the order customer_id is not in the CRM (mapped to the Unknown customer)."
+      - name: ordered_at_utc
+        description: "Order timestamp in UTC (store orders converted from IST)."
+      - name: ordered_at_ist
+        description: "Order timestamp in IST."
+      - name: order_date
+        description: "Order date in IST (reporting date)."
+      - name: channel
+        description: "Sales channel: STORE, WEB or APP."
+      - name: store_id
+        description: "Store identifier; WEB / APP for online channels in dims and facts."
+      - name: device_type
+        description: "Device used: pos, android, ios, mobile_web, desktop."
+      - name: order_status
+        description: "Current order status, upper-cased and trimmed."
+      - name: is_valid_order
+        description: "True when the order status is not CANCELLED and not RTO."
+      - name: is_fulfilled
+        description: "True when the order is COMPLETED (store) or DELIVERED (online)."
+      - name: promo_code
+        description: "Promotion code, upper-cased."
+      - name: currency
+        description: "Currency (INR)."
+      - name: item_count
+        description: "Number of valid lines on the order."
+      - name: units
+        description: "Units on valid lines."
+      - name: gross_sales
+        description: "Sum of quantity x unit_price over valid lines."
+      - name: discounts
+        description: "Sum of line discounts over valid lines."
+      - name: net_sales
+        description: "gross_sales - discounts (headline revenue)."
+      - name: tax
+        description: "GST on valid lines."
+      - name: shipping_fee
+        description: "Shipping fee in INR."
+      - name: header_total
+        description: "Order header total as sent by the source (informational)."
+      - name: is_header_total_mismatch
+        description: "True when the header total differs from the sum of line totals plus shipping by more than 0.05."
+      - name: source_line_count
+        description: "All lines of the order in the source, valid or not."
+      - name: _changed_at
+        description: "Incremental watermark: latest load time of any source row feeding this row."
+      - name: is_first_order
+        description: "True for the customer's first valid order."
+  - name: int_order_lines
+    description: "Every order line with order context, money measures and approved returns."
+    columns:
+      - name: order_line_id
+        description: "Order line identifier (order_id-line)."
+        data_tests:
+          - unique
+          - not_null
+      - name: order_id
+        description: "Order identifier."
+      - name: line_number
+        description: "Line number within the order."
+      - name: product_id
+        description: "Product identifier from the ERP."
+      - name: customer_id
+        description: "Customer identifier. In intermediate and marts: the surviving customer_id after merging CRM records that share an email."
+      - name: store_id
+        description: "Store identifier; WEB / APP for online channels in dims and facts."
+      - name: channel
+        description: "Sales channel: STORE, WEB or APP."
+      - name: promo_code
+        description: "Promotion code, upper-cased."
+      - name: order_date
+        description: "Order date in IST (reporting date)."
+      - name: ordered_at_ist
+        description: "Order timestamp in IST."
+      - name: order_status
+        description: "Current order status, upper-cased and trimmed."
+      - name: is_valid_order
+        description: "True when the order status is not CANCELLED and not RTO."
+      - name: is_valid_line
+        description: "True when quantity > 0 (business rule: valid line)."
+      - name: quantity
+        description: "Quantity ordered."
+      - name: unit_price
+        description: "Unit price in INR excluding GST."
+      - name: gross_amount
+        description: "quantity x unit_price (excludes GST and shipping)."
+      - name: discount_amount
+        description: "Line discount in INR."
+      - name: net_amount
+        description: "gross_amount - discount_amount."
+      - name: tax_rate
+        description: "GST rate."
+      - name: tax_amount
+        description: "GST amount in INR."
+      - name: line_total
+        description: "Line total as sent by the source: quantity x unit_price - discount + GST."
+      - name: returned_qty
+        description: "Units returned on APPROVED returns."
+      - name: returns_value
+        description: "Value of APPROVED returns: (gross - discount) x quantity returned / quantity, attributed to the original order date."
+      - name: _changed_at
+        description: "Incremental watermark: latest load time of any source row feeding this row."
+  - name: int_order_lines_rejected
+    description: "Order lines excluded from sales, with the reason, so they can be counted."
+    columns:
+      - name: order_line_id
+        description: "Order line identifier (order_id-line)."
+        data_tests:
+          - unique
+          - not_null
+      - name: order_id
+        description: "Order identifier."
+      - name: product_id
+        description: "Product identifier from the ERP."
+      - name: quantity
+        description: "Quantity ordered."
+      - name: unit_price
+        description: "Unit price in INR excluding GST."
+      - name: discount_amount
+        description: "Line discount in INR."
+      - name: line_total
+        description: "Line total as sent by the source: quantity x unit_price - discount + GST."
+      - name: rejection_reason
+        description: "Why the line is rejected: QUANTITY_NOT_POSITIVE or ORDER_NOT_FOUND."
+        data_tests:
+          - not_null
+          - accepted_values:
+              arguments:
+                values: ["QUANTITY_NOT_POSITIVE", "ORDER_NOT_FOUND"]
+      - name: _source_file
+        description: "RAW stage path of the file the row came from (METADATA$FILENAME)."
+      - name: _loaded_at
+        description: "When the row was loaded into RAW by COPY INTO."
+  - name: int_returns_by_line
+    description: "Approved returns aggregated per order line."
+    columns:
+      - name: order_line_id
+        description: "Order line identifier (order_id-line)."
+        data_tests:
+          - unique
+          - not_null
+      - name: approved_quantity_returned
+        description: "Units returned on APPROVED returns."
+      - name: approved_return_count
+        description: "APPROVED returns on the line."
+      - name: return_count
+        description: "All returns on the line."
+      - name: _loaded_at
+        description: "When the row was loaded into RAW by COPY INTO."
+  - name: int_payments
+    description: "Payment events with a standard method on every row (refunds inherit the order method)."
+    columns:
+      - name: payment_id
+        description: "Payment event identifier."
+        data_tests:
+          - unique
+          - not_null
+      - name: order_id
+        description: "Order identifier."
+      - name: paid_at_utc
+        description: "Payment timestamp in UTC."
+      - name: paid_at_ist
+        description: "Payment timestamp in IST."
+      - name: payment_method
+        description: "Standard payment method: UPI, CARD, COD, NETBANKING, WALLET, CASH or BANK_TRANSFER."
+        data_tests:
+          - accepted_values:
+              arguments:
+                values: ["UPI", "CARD", "COD", "NETBANKING", "WALLET", "CASH", "BANK_TRANSFER"]
+          - not_null:
+              config:
+                severity: "warn"
+      - name: is_method_inherited
+        description: "True when a refund had no method and took the method of the order's successful payment."
+      - name: payment_method_raw
+        description: "Payment method as sent by the gateway."
+      - name: amount
+        description: "Payment amount in INR; refunds are negative."
+      - name: payment_status
+        description: "SUCCESS, FAILED or REFUNDED."
+      - name: is_refund
+        description: "True for refund events."
+      - name: gateway
+        description: "Payment gateway."
+      - name: gateway_ref
+        description: "Gateway reference."
+      - name: _loaded_at
+        description: "When the row was loaded into RAW by COPY INTO."

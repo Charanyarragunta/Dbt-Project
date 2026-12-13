@@ -1,0 +1,577 @@
+version: 2
+
+models:
+  - name: stg_urbancart__customers
+    description: "One row per CRM customer record (exact duplicates removed; latest by updated_at, then _extracted_at). Names proper case, phone 10 digits, gender M/F/O/U, city aliases and state codes standardised."
+    columns:
+      - name: customer_id
+        description: "Customer identifier. In intermediate and marts: the surviving customer_id after merging CRM records that share an email."
+        data_tests:
+          - unique
+          - not_null
+      - name: first_name
+        description: "First name, trimmed and proper case."
+      - name: last_name
+        description: "Last name, trimmed and proper case."
+      - name: email
+        description: "Email, lower-cased and trimmed."
+      - name: phone_number
+        description: "Phone as 10 digits without country prefix."
+      - name: gender
+        description: "Gender code: M, F, O (other) or U (unknown)."
+        data_tests:
+          - accepted_values:
+              arguments:
+                values: ["M", "F", "O", "U"]
+      - name: date_of_birth
+        description: "Date of birth; NULL when missing or a placeholder (1900-01-01)."
+      - name: city
+        description: "City, standard name (aliases such as Bangalore, Bombay, Gurgaon mapped)."
+      - name: state_code
+        description: "Two-letter state code from the state_region_mapping seed."
+        data_tests:
+          - not_null
+      - name: state_name
+        description: "State name from the state_region_mapping seed."
+      - name: region
+        description: "Sales region (North, South, East, West, Central; Online for WEB/APP)."
+        data_tests:
+          - accepted_values:
+              arguments:
+                values: ["North", "South", "East", "West", "Central"]
+      - name: pincode
+        description: "Postal code."
+      - name: loyalty_tier
+        description: "Loyalty tier: Bronze, Silver, Gold or Platinum."
+        data_tests:
+          - accepted_values:
+              arguments:
+                values: ["Bronze", "Silver", "Gold", "Platinum"]
+      - name: is_marketing_opt_in
+        description: "True if the customer opted in to marketing."
+      - name: account_status
+        description: "CRM account status: ACTIVE, INACTIVE or BLOCKED."
+        data_tests:
+          - accepted_values:
+              arguments:
+                values: ["ACTIVE", "INACTIVE", "BLOCKED"]
+      - name: signed_up_at
+        description: "Signup timestamp (earliest across merged records in intermediate)."
+      - name: source_system
+        description: "CRM version the record came from (CRM_V1 or CRM_V2)."
+        data_tests:
+          - accepted_values:
+              arguments:
+                values: ["CRM_V1", "CRM_V2"]
+      - name: updated_at
+        description: "Last update of the source record."
+      - name: _extracted_at
+        description: "When the source system extract ran (from the file)."
+      - name: _loaded_at
+        description: "When the row was loaded into RAW by COPY INTO."
+      - name: _source_file
+        description: "RAW stage path of the file the row came from (METADATA$FILENAME)."
+  - name: stg_urbancart__products
+    description: "One row per product, latest version by updated_at. mrp parsed from text; attributes parsed from JSON (malformed JSON flagged)."
+    columns:
+      - name: product_id
+        description: "Product identifier from the ERP."
+        data_tests:
+          - unique
+          - not_null
+      - name: sku
+        description: "Stock keeping unit, upper-cased."
+      - name: product_name
+        description: "Product name."
+      - name: category
+        description: "Product category, standard name (8 categories)."
+        data_tests:
+          - accepted_values:
+              arguments:
+                values: ["Apparel", "Beauty & Personal Care", "Books & Stationery", "Electronics", "Grocery & Gourmet", "Home & Kitchen", "Sports & Fitness", "Toys & Baby"]
+      - name: sub_category
+        description: "Product sub-category."
+      - name: brand
+        description: "Brand."
+      - name: mrp
+        description: "Maximum retail price in INR, parsed from text (currency symbols and separators removed)."
+        data_tests:
+          - not_null
+      - name: unit_cost
+        description: "Unit cost in INR."
+      - name: product_attributes
+        description: "product_attributes parsed with TRY_PARSE_JSON; NULL when malformed."
+      - name: has_invalid_attributes
+        description: "True when product_attributes was present but not valid JSON."
+      - name: color
+        description: "Colour from product_attributes."
+      - name: size
+        description: "Size from product_attributes."
+      - name: weight_g
+        description: "Weight in grams from product_attributes."
+      - name: warranty_months
+        description: "Warranty in months from product_attributes."
+      - name: shelf_life_days
+        description: "Shelf life in days from product_attributes."
+      - name: is_veg
+        description: "Vegetarian flag from product_attributes."
+      - name: launch_date
+        description: "Product launch date."
+      - name: is_discontinued
+        description: "True if the product is discontinued."
+      - name: updated_at
+        description: "Last update of the source record."
+      - name: _extracted_at
+        description: "When the source system extract ran (from the file)."
+      - name: _loaded_at
+        description: "When the row was loaded into RAW by COPY INTO."
+      - name: _source_file
+        description: "RAW stage path of the file the row came from (METADATA$FILENAME)."
+  - name: stg_urbancart__stores
+    description: "One row per store. Dates parsed from their two source formats."
+    columns:
+      - name: store_id
+        description: "Store identifier; WEB / APP for online channels in dims and facts."
+        data_tests:
+          - unique
+          - not_null
+      - name: store_name
+        description: "Store name."
+      - name: store_type
+        description: "Store format (High Street, Mall, Express, Flagship; Online for WEB/APP)."
+        data_tests:
+          - accepted_values:
+              arguments:
+                values: ["High Street", "Mall", "Express", "Flagship"]
+      - name: city
+        description: "City, standard name (aliases such as Bangalore, Bombay, Gurgaon mapped)."
+      - name: state_code
+        description: "Two-letter state code from the state_region_mapping seed."
+        data_tests:
+          - not_null
+      - name: state_name
+        description: "State name from the state_region_mapping seed."
+      - name: region
+        description: "Sales region (North, South, East, West, Central; Online for WEB/APP)."
+        data_tests:
+          - accepted_values:
+              arguments:
+                values: ["North", "South", "East", "West", "Central"]
+      - name: pincode
+        description: "Postal code."
+      - name: area_sqft
+        description: "Store area in square feet."
+      - name: manager_name
+        description: "Store manager."
+      - name: opened_on
+        description: "Store opening date (source YYYY-MM-DD)."
+      - name: closed_on
+        description: "Store closing date (source DD-MM-YYYY)."
+      - name: store_status
+        description: "OPEN or CLOSED."
+        data_tests:
+          - accepted_values:
+              arguments:
+                values: ["OPEN", "CLOSED"]
+      - name: is_open
+        description: "True if the store is open."
+      - name: _extracted_at
+        description: "When the source system extract ran (from the file)."
+      - name: _loaded_at
+        description: "When the row was loaded into RAW by COPY INTO."
+      - name: _source_file
+        description: "RAW stage path of the file the row came from (METADATA$FILENAME)."
+  - name: stg_urbancart__promotions
+    description: "One row per promotion code."
+    columns:
+      - name: promo_code
+        description: "Promotion code, upper-cased."
+        data_tests:
+          - unique
+          - not_null
+      - name: promo_name
+        description: "Promotion name."
+      - name: discount_type
+        description: "PCT (percentage) or FLAT (INR amount)."
+        data_tests:
+          - accepted_values:
+              arguments:
+                values: ["PCT", "FLAT"]
+      - name: discount_value
+        description: "Discount percentage or INR amount, per discount_type."
+      - name: start_date
+        description: "First day of the period / promotion."
+      - name: end_date
+        description: "Last day of the period / promotion."
+      - name: min_order_value
+        description: "Minimum order value in INR to use the promotion."
+      - name: eligible_channel
+        description: "Channel the promotion applies to: ALL, ONLINE, STORE or APP."
+        data_tests:
+          - accepted_values:
+              arguments:
+                values: ["ALL", "ONLINE", "STORE", "APP"]
+      - name: max_discount_cap
+        description: "Maximum discount in INR (PCT promotions)."
+      - name: is_active
+        description: "True if the promotion is active in the source."
+      - name: _extracted_at
+        description: "When the source system extract ran (from the file)."
+      - name: _loaded_at
+        description: "When the row was loaded into RAW by COPY INTO."
+      - name: _source_file
+        description: "RAW stage path of the file the row came from (METADATA$FILENAME)."
+  - name: stg_urbancart__sales_orders
+    description: "Current record per order: latest change by updated_at, then _extracted_at. Store order_ts is IST, web/app is UTC; both converted. Status, promo code and currency upper-cased."
+    columns:
+      - name: order_id
+        description: "Order identifier."
+        data_tests:
+          - unique
+          - not_null
+      - name: customer_id
+        description: "Customer identifier. In intermediate and marts: the surviving customer_id after merging CRM records that share an email."
+      - name: is_guest_order
+        description: "True when the order has no customer_id (walk-in or guest)."
+      - name: ordered_at_utc
+        description: "Order timestamp in UTC (store orders converted from IST)."
+        data_tests:
+          - not_null
+      - name: ordered_at_ist
+        description: "Order timestamp in IST."
+      - name: order_date_ist
+        description: "Order date in IST (reporting date)."
+      - name: channel
+        description: "Sales channel: STORE, WEB or APP."
+        data_tests:
+          - accepted_values:
+              arguments:
+                values: ["STORE", "WEB", "APP"]
+      - name: store_id
+        description: "Store identifier; WEB / APP for online channels in dims and facts."
+        data_tests:
+          - relationships:
+              arguments:
+                to: "ref('stg_urbancart__stores')"
+                field: "store_id"
+      - name: device_type
+        description: "Device used: pos, android, ios, mobile_web, desktop."
+        data_tests:
+          - accepted_values:
+              arguments:
+                values: ["pos", "android", "ios", "mobile_web", "desktop"]
+      - name: order_status
+        description: "Current order status, upper-cased and trimmed."
+        data_tests:
+          - accepted_values:
+              arguments:
+                values: ["PLACED", "SHIPPED", "DELIVERED", "COMPLETED", "CANCELLED", "RETURNED", "RTO"]
+      - name: promo_code
+        description: "Promotion code, upper-cased."
+      - name: currency
+        description: "Currency (INR)."
+        data_tests:
+          - accepted_values:
+              arguments:
+                values: ["INR"]
+      - name: shipping_fee
+        description: "Shipping fee in INR."
+      - name: order_total
+        description: "Order header total as sent by the source (informational)."
+      - name: updated_at
+        description: "Last update of the source record."
+      - name: _extracted_at
+        description: "When the source system extract ran (from the file)."
+      - name: _loaded_at
+        description: "When the row was loaded into RAW by COPY INTO."
+      - name: _source_file
+        description: "RAW stage path of the file the row came from (METADATA$FILENAME)."
+  - name: stg_urbancart__sales_order_lines
+    description: "One row per order line (exact duplicate rows removed). Invalid lines (quantity <= 0) are kept and flagged."
+    columns:
+      - name: order_line_id
+        description: "Order line identifier (order_id-line)."
+        data_tests:
+          - unique
+          - not_null
+      - name: order_id
+        description: "Order identifier."
+        data_tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: "ref('stg_urbancart__sales_orders')"
+                field: "order_id"
+      - name: line_number
+        description: "Line number within the order."
+      - name: product_id
+        description: "Product identifier from the ERP."
+        data_tests:
+          - relationships:
+              arguments:
+                to: "ref('stg_urbancart__products')"
+                field: "product_id"
+              config:
+                severity: "warn"
+      - name: quantity
+        description: "Quantity as sent by the source; 0 or negative marks an invalid line."
+      - name: unit_price
+        description: "Unit price in INR excluding GST."
+      - name: discount_amount
+        description: "Line discount in INR."
+      - name: tax_rate
+        description: "GST rate."
+      - name: tax_amount
+        description: "GST amount in INR."
+      - name: line_total
+        description: "Line total as sent by the source: quantity x unit_price - discount + GST."
+      - name: is_valid_line
+        description: "True when quantity > 0 (business rule: valid line)."
+      - name: _extracted_at
+        description: "When the source system extract ran (from the file)."
+      - name: _loaded_at
+        description: "When the row was loaded into RAW by COPY INTO."
+      - name: _source_file
+        description: "RAW stage path of the file the row came from (METADATA$FILENAME)."
+  - name: stg_urbancart__payments
+    description: "One row per payment event (webhook retries removed). Method standardised; refunds arrive without a method (NULL here, filled in int_payments)."
+    columns:
+      - name: payment_id
+        description: "Payment event identifier."
+        data_tests:
+          - unique
+          - not_null
+      - name: order_id
+        description: "Order identifier."
+        data_tests:
+          - relationships:
+              arguments:
+                to: "ref('stg_urbancart__sales_orders')"
+                field: "order_id"
+      - name: paid_at_utc
+        description: "Payment timestamp in UTC."
+      - name: paid_at_ist
+        description: "Payment timestamp in IST."
+      - name: payment_method_raw
+        description: "Payment method as sent by the gateway."
+      - name: payment_method
+        description: "Standard payment method: UPI, CARD, COD, NETBANKING, WALLET, CASH or BANK_TRANSFER."
+        data_tests:
+          - accepted_values:
+              arguments:
+                values: ["UPI", "CARD", "COD", "NETBANKING", "WALLET", "CASH", "BANK_TRANSFER"]
+      - name: amount
+        description: "Payment amount in INR; refunds are negative."
+      - name: payment_status
+        description: "SUCCESS, FAILED or REFUNDED."
+        data_tests:
+          - accepted_values:
+              arguments:
+                values: ["SUCCESS", "FAILED", "REFUNDED"]
+      - name: is_refund
+        description: "True for refund events."
+      - name: gateway_ref
+        description: "Gateway reference."
+      - name: gateway
+        description: "Payment gateway."
+      - name: _extracted_at
+        description: "When the source system extract ran (from the file)."
+      - name: _loaded_at
+        description: "When the row was loaded into RAW by COPY INTO."
+      - name: _source_file
+        description: "RAW stage path of the file the row came from (METADATA$FILENAME)."
+  - name: stg_urbancart__shipments
+    description: "One row per shipment. Carrier standardised; timestamps are IST."
+    columns:
+      - name: shipment_id
+        description: "Shipment identifier."
+        data_tests:
+          - unique
+          - not_null
+      - name: order_id
+        description: "Order identifier."
+        data_tests:
+          - relationships:
+              arguments:
+                to: "ref('stg_urbancart__sales_orders')"
+                field: "order_id"
+      - name: carrier
+        description: "Courier, standard name."
+        data_tests:
+          - accepted_values:
+              arguments:
+                values: ["Delhivery", "Ekart", "BlueDart", "XpressBees", "Shadowfax"]
+      - name: tracking_number
+        description: "Courier tracking number."
+      - name: shipped_at_ist
+        description: "Ship timestamp (IST)."
+      - name: delivered_at_ist
+        description: "Delivery timestamp (IST)."
+      - name: promised_delivery_date
+        description: "Promised delivery date."
+      - name: shipment_status
+        description: "DELIVERED, RTO (returned to origin) or IN_TRANSIT."
+        data_tests:
+          - accepted_values:
+              arguments:
+                values: ["DELIVERED", "RTO", "IN_TRANSIT"]
+      - name: ship_to_city
+        description: "Destination city."
+      - name: _extracted_at
+        description: "When the source system extract ran (from the file)."
+      - name: _loaded_at
+        description: "When the row was loaded into RAW by COPY INTO."
+      - name: _source_file
+        description: "RAW stage path of the file the row came from (METADATA$FILENAME)."
+  - name: stg_urbancart__returns
+    description: "One row per returned line. Reason standardised to the brief codes."
+    columns:
+      - name: return_id
+        description: "Return identifier."
+        data_tests:
+          - unique
+          - not_null
+      - name: order_id
+        description: "Order identifier."
+      - name: order_line_id
+        description: "Order line identifier (order_id-line)."
+        data_tests:
+          - relationships:
+              arguments:
+                to: "ref('stg_urbancart__sales_order_lines')"
+                field: "order_line_id"
+      - name: product_id
+        description: "Product identifier from the ERP."
+      - name: return_requested_at_ist
+        description: "Return request timestamp (IST)."
+      - name: return_reason_raw
+        description: "Return reason as sent by the returns portal."
+      - name: return_reason
+        description: "Standard reason: SIZE_ISSUE, DAMAGED, WRONG_ITEM, NOT_AS_DESCRIBED, QUALITY, CHANGED_MIND, LATE_DELIVERY, OTHER, UNKNOWN."
+        data_tests:
+          - accepted_values:
+              arguments:
+                values: ["SIZE_ISSUE", "DAMAGED", "WRONG_ITEM", "NOT_AS_DESCRIBED", "QUALITY", "CHANGED_MIND", "LATE_DELIVERY", "OTHER", "UNKNOWN"]
+      - name: quantity_returned
+        description: "Units returned."
+      - name: refund_amount
+        description: "Refund paid in INR."
+      - name: return_status
+        description: "APPROVED, REJECTED or PENDING."
+        data_tests:
+          - accepted_values:
+              arguments:
+                values: ["APPROVED", "REJECTED", "PENDING"]
+      - name: return_channel
+        description: "PICKUP, STORE or STORE_DROP."
+        data_tests:
+          - accepted_values:
+              arguments:
+                values: ["PICKUP", "STORE", "STORE_DROP"]
+      - name: _extracted_at
+        description: "When the source system extract ran (from the file)."
+      - name: _loaded_at
+        description: "When the row was loaded into RAW by COPY INTO."
+      - name: _source_file
+        description: "RAW stage path of the file the row came from (METADATA$FILENAME)."
+  - name: stg_urbancart__inventory_weekly_snapshot
+    description: "One row per store x product x Monday snapshot."
+    columns:
+      - name: inventory_snapshot_id
+        description: "Surrogate key of snapshot_date + store_id + product_id."
+        data_tests:
+          - unique
+          - not_null
+      - name: snapshot_date
+        description: "Snapshot date (Monday)."
+      - name: store_id
+        description: "Store identifier; WEB / APP for online channels in dims and facts."
+        data_tests:
+          - relationships:
+              arguments:
+                to: "ref('stg_urbancart__stores')"
+                field: "store_id"
+      - name: product_id
+        description: "Product identifier from the ERP."
+      - name: on_hand_qty
+        description: "Units on hand."
+      - name: on_order_qty
+        description: "Units on order."
+      - name: reorder_point
+        description: "Reorder point."
+      - name: is_negative_stock
+        description: "True when the WMS reported negative stock on hand."
+      - name: _extracted_at
+        description: "When the source system extract ran (from the file)."
+      - name: _loaded_at
+        description: "When the row was loaded into RAW by COPY INTO."
+      - name: _source_file
+        description: "RAW stage path of the file the row came from (METADATA$FILENAME)."
+  - name: stg_urbancart__web_events
+    description: "One row per clickstream event (duplicates removed). Epoch ms converted to UTC and IST; event_properties parsed (malformed flagged)."
+    columns:
+      - name: event_id
+        description: "Clickstream event identifier."
+        data_tests:
+          - unique
+          - not_null
+      - name: session_id
+        description: "Clickstream session identifier."
+      - name: anonymous_id
+        description: "Device-level anonymous visitor id."
+      - name: customer_id
+        description: "Customer identifier. In intermediate and marts: the surviving customer_id after merging CRM records that share an email."
+      - name: event_name
+        description: "page_view, product_view, add_to_cart, begin_checkout or purchase."
+        data_tests:
+          - accepted_values:
+              arguments:
+                values: ["page_view", "product_view", "add_to_cart", "begin_checkout", "purchase"]
+      - name: event_at_utc
+        description: "Event timestamp in UTC (from epoch ms)."
+        data_tests:
+          - not_null
+      - name: event_at_ist
+        description: "Event timestamp in IST."
+      - name: device
+        description: "Device: android, ios, mobile_web or desktop."
+        data_tests:
+          - accepted_values:
+              arguments:
+                values: ["android", "ios", "mobile_web", "desktop"]
+      - name: app_version
+        description: "App version (app events only)."
+      - name: event_properties
+        description: "event_properties parsed with TRY_PARSE_JSON; NULL when malformed."
+      - name: has_invalid_properties
+        description: "True when event_properties was present but not valid JSON."
+      - name: page_path
+        description: "Page path from event_properties."
+      - name: utm_source
+        description: "Marketing source (first in the session; (none) when absent)."
+      - name: utm_medium
+        description: "Marketing medium."
+      - name: product_id
+        description: "Product identifier from the ERP."
+      - name: price
+        description: "Price from event_properties."
+      - name: quantity
+        description: "Quantity ordered."
+      - name: list_position
+        description: "List position from event_properties."
+      - name: cart_items
+        description: "Cart item count from event_properties."
+      - name: checkout_step
+        description: "Checkout step from event_properties."
+      - name: order_id
+        description: "Order identifier."
+      - name: revenue
+        description: "Revenue from event_properties (purchase events)."
+      - name: currency
+        description: "Currency (INR)."
+      - name: _ingested_at
+        description: "When the clickstream extract ran (from the file)."
+      - name: _loaded_at
+        description: "When the row was loaded into RAW by COPY INTO."
+      - name: _source_file
+        description: "RAW stage path of the file the row came from (METADATA$FILENAME)."

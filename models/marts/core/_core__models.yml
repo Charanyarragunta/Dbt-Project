@@ -1,0 +1,680 @@
+version: 2
+
+models:
+  - name: dim_date
+    description: "One row per day, 2023-01-01 to 2026-12-31, plus Unknown (-1). Fiscal year April-March, weeks start Monday."
+    columns:
+      - name: date_key
+        description: "Date key YYYYMMDD of the fact date; -1 = Unknown."
+        data_tests:
+          - unique
+          - not_null
+      - name: date_day
+        description: "Calendar date."
+      - name: day_name_short
+        description: "Three-letter day name."
+      - name: day_name
+        description: "Day name."
+      - name: day_of_week_iso
+        description: "ISO day of week (1 = Monday)."
+      - name: iso_week
+        description: "ISO week number."
+      - name: iso_year
+        description: "ISO week-numbering year."
+      - name: week_start_date
+        description: "Monday of the week."
+      - name: month_number
+        description: "Month number."
+      - name: month_name_short
+        description: "Three-letter month name."
+      - name: year_month
+        description: "YYYY-MM."
+      - name: month_start_date
+        description: "First day of the month."
+      - name: calendar_quarter
+        description: "Calendar quarter."
+      - name: calendar_year
+        description: "Calendar year."
+      - name: fiscal_year
+        description: "Fiscal year label, April-March (FY2024-25 = 1 Apr 2024 to 31 Mar 2025)."
+      - name: fiscal_quarter
+        description: "Fiscal quarter FQ1-FQ4 (FQ1 = Apr-Jun)."
+      - name: is_weekend
+        description: "True on Saturday and Sunday."
+      - name: is_festive
+        description: "True inside a Diwali, Republic Day or EOSS sale window from the promotions master."
+  - name: dim_customer
+    description: "One row per customer version (SCD2, from snp_customers) plus the Unknown member -1. Facts join on customer_id with the order time between valid_from and valid_to."
+    columns:
+      - name: customer_key
+        description: "Surrogate key of the customer version valid at the time; -1 = Unknown."
+        data_tests:
+          - unique
+          - not_null
+      - name: customer_id
+        description: "Customer identifier. In intermediate and marts: the surviving customer_id after merging CRM records that share an email."
+        data_tests:
+          - not_null
+          - unique:
+              config:
+                where: "is_current"
+      - name: full_name
+        description: "First and last name, proper case."
+      - name: email
+        description: "Email, lower-cased and trimmed."
+      - name: phone
+        description: "Phone as 10 digits without country prefix."
+      - name: gender
+        description: "Gender code: M, F, O (other) or U (unknown)."
+        data_tests:
+          - accepted_values:
+              arguments:
+                values: ["M", "F", "O", "U"]
+      - name: date_of_birth
+        description: "Date of birth; NULL when missing or a placeholder (1900-01-01)."
+      - name: age_band
+        description: "Age band computed from date_of_birth as of today."
+      - name: city
+        description: "City, standard name (aliases such as Bangalore, Bombay, Gurgaon mapped)."
+      - name: state
+        description: "State name."
+      - name: state_code
+        description: "Two-letter state code from the state_region_mapping seed."
+      - name: region
+        description: "Sales region (North, South, East, West, Central; Online for WEB/APP)."
+      - name: pincode
+        description: "Postal code."
+      - name: loyalty_tier
+        description: "Loyalty tier: Bronze, Silver, Gold or Platinum."
+      - name: is_marketing_opt_in
+        description: "True if the customer opted in to marketing."
+      - name: account_status
+        description: "CRM account status: ACTIVE, INACTIVE or BLOCKED."
+      - name: signup_date
+        description: "Signup date."
+      - name: merged_customer_ids
+        description: "Comma-separated CRM customer_ids merged into this customer, earliest signup first."
+      - name: is_merged
+        description: "True if more than one CRM record was merged into this customer."
+      - name: valid_from
+        description: "Start of the version validity (first version starts 1900-01-01)."
+      - name: valid_to
+        description: "End of the version validity (9999-12-31 for the current version)."
+      - name: is_current
+        description: "True for the current version."
+      - name: version_number
+        description: "Version sequence per customer, 1 = oldest."
+  - name: dim_product
+    description: "One row per product (latest version) plus Unknown product -1."
+    columns:
+      - name: product_key
+        description: "Surrogate key of the product; -1 = Unknown product."
+        data_tests:
+          - unique
+          - not_null
+      - name: product_id
+        description: "Product identifier from the ERP."
+        data_tests:
+          - unique
+          - not_null
+      - name: sku
+        description: "Stock keeping unit, upper-cased."
+      - name: product_name
+        description: "Product name."
+      - name: category
+        description: "Product category, standard name (8 categories)."
+        data_tests:
+          - accepted_values:
+              arguments:
+                values: ["Apparel", "Beauty & Personal Care", "Books & Stationery", "Electronics", "Grocery & Gourmet", "Home & Kitchen", "Sports & Fitness", "Toys & Baby", "Unknown"]
+      - name: sub_category
+        description: "Product sub-category."
+      - name: brand
+        description: "Brand."
+      - name: mrp
+        description: "Maximum retail price in INR, parsed from text (currency symbols and separators removed)."
+      - name: unit_cost
+        description: "Unit cost in INR."
+      - name: color
+        description: "Colour from product_attributes."
+      - name: size
+        description: "Size from product_attributes."
+      - name: warranty_months
+        description: "Warranty in months from product_attributes."
+      - name: is_discontinued
+        description: "True if the product is discontinued."
+      - name: launch_date
+        description: "Product launch date."
+      - name: has_invalid_attributes
+        description: "True when product_attributes was present but not valid JSON."
+  - name: dim_store
+    description: "One row per store plus WEB and APP rows and Unknown -1."
+    columns:
+      - name: store_key
+        description: "Surrogate key of the store (WEB / APP rows for online); -1 = Unknown."
+        data_tests:
+          - unique
+          - not_null
+      - name: store_id
+        description: "Store identifier; WEB / APP for online channels in dims and facts."
+        data_tests:
+          - unique
+          - not_null
+      - name: store_name
+        description: "Store name."
+      - name: store_type
+        description: "Store format (High Street, Mall, Express, Flagship; Online for WEB/APP)."
+      - name: city
+        description: "City, standard name (aliases such as Bangalore, Bombay, Gurgaon mapped)."
+      - name: state
+        description: "State name."
+      - name: state_code
+        description: "Two-letter state code from the state_region_mapping seed."
+      - name: region
+        description: "Sales region (North, South, East, West, Central; Online for WEB/APP)."
+      - name: area_sqft
+        description: "Store area in square feet."
+      - name: open_date
+        description: "Store opening date."
+      - name: close_date
+        description: "Store closing date."
+      - name: is_open
+        description: "True if the store is open."
+      - name: channel
+        description: "STORE for physical stores, WEB / APP for the online rows."
+        data_tests:
+          - accepted_values:
+              arguments:
+                values: ["STORE", "WEB", "APP", "UNKNOWN"]
+  - name: dim_promotion
+    description: "One row per promotion code plus Unknown -1."
+    columns:
+      - name: promo_key
+        description: "Surrogate key of the promotion; -1 = code not in the promotions master; NULL = no promo."
+        data_tests:
+          - unique
+          - not_null
+      - name: promo_code
+        description: "Promotion code, upper-cased."
+        data_tests:
+          - unique
+          - not_null
+      - name: promo_name
+        description: "Promotion name."
+      - name: discount_type
+        description: "PCT (percentage) or FLAT (INR amount)."
+      - name: discount_value
+        description: "Discount percentage or INR amount, per discount_type."
+      - name: min_order_value
+        description: "Minimum order value in INR to use the promotion."
+      - name: max_discount_cap
+        description: "Maximum discount in INR (PCT promotions)."
+      - name: channel
+        description: "Channel the promotion applies to: ALL, ONLINE, STORE or APP."
+      - name: start_date
+        description: "First day of the period / promotion."
+      - name: end_date
+        description: "Last day of the period / promotion."
+      - name: is_active
+        description: "True if the promotion is active in the source."
+  - name: fct_order_lines
+    description: "One row per valid order line (quantity > 0); lines of cancelled / RTO orders keep is_valid_order = false. Incremental merge on order_line_id."
+    data_tests:
+      - dbt_utils.expression_is_true:
+          arguments:
+            expression: "abs(net_amount - (gross_amount - discount_amount)) < 0.005"
+      - dbt_utils.expression_is_true:
+          arguments:
+            expression: "returned_qty >= 0"
+    columns:
+      - name: order_line_id
+        description: "Order line identifier (order_id-line)."
+        data_tests:
+          - unique
+          - not_null
+      - name: order_id
+        description: "Order identifier."
+        data_tests:
+          - relationships:
+              arguments:
+                to: "ref('fct_orders')"
+                field: "order_id"
+      - name: line_number
+        description: "Line number within the order."
+      - name: date_key
+        description: "Date key YYYYMMDD of the fact date; -1 = Unknown."
+        data_tests:
+          - relationships:
+              arguments:
+                to: "ref('dim_date')"
+                field: "date_key"
+      - name: order_date
+        description: "Order date in IST (reporting date)."
+      - name: customer_key
+        description: "Surrogate key of the customer version valid at the time; -1 = Unknown."
+        data_tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: "ref('dim_customer')"
+                field: "customer_key"
+      - name: product_key
+        description: "Surrogate key of the product; -1 = Unknown product."
+        data_tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: "ref('dim_product')"
+                field: "product_key"
+      - name: store_key
+        description: "Surrogate key of the store (WEB / APP rows for online); -1 = Unknown."
+        data_tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: "ref('dim_store')"
+                field: "store_key"
+      - name: promo_key
+        description: "Surrogate key of the promotion; -1 = code not in the promotions master; NULL = no promo."
+        data_tests:
+          - relationships:
+              arguments:
+                to: "ref('dim_promotion')"
+                field: "promo_key"
+      - name: channel
+        description: "Sales channel: STORE, WEB or APP."
+      - name: quantity
+        description: "Quantity ordered (always > 0: only valid lines are in this fact)."
+        data_tests:
+          - dbt_expectations.expect_column_values_to_be_between:
+              arguments:
+                min_value: 1
+      - name: unit_price
+        description: "Unit price in INR excluding GST."
+      - name: gross_amount
+        description: "quantity x unit_price (excludes GST and shipping)."
+      - name: discount_amount
+        description: "Line discount in INR."
+      - name: net_amount
+        description: "gross_amount - discount_amount."
+      - name: tax_amount
+        description: "GST amount in INR."
+      - name: line_total
+        description: "Line total as sent by the source: quantity x unit_price - discount + GST."
+      - name: returned_qty
+        description: "Units returned on APPROVED returns."
+      - name: returns_value
+        description: "Value of APPROVED returns: (gross - discount) x quantity returned / quantity, attributed to the original order date."
+      - name: net_amount_after_returns
+        description: "net_amount - returns_value."
+      - name: is_valid_order
+        description: "True when the order status is not CANCELLED and not RTO."
+      - name: order_status
+        description: "Current order status, upper-cased and trimmed."
+      - name: _changed_at
+        description: "Incremental watermark: latest load time of any source row feeding this row."
+  - name: fct_orders
+    description: "One row per order in its current status. Revenue = sum of valid lines. Incremental merge on order_id."
+    data_tests:
+      - dbt_utils.expression_is_true:
+          arguments:
+            expression: "abs(net_sales - (gross_sales - discounts)) < 0.005"
+    columns:
+      - name: order_id
+        description: "Order identifier."
+        data_tests:
+          - unique
+          - not_null
+      - name: order_date
+        description: "Order date in IST (reporting date)."
+      - name: date_key
+        description: "Date key YYYYMMDD of the fact date; -1 = Unknown."
+        data_tests:
+          - relationships:
+              arguments:
+                to: "ref('dim_date')"
+                field: "date_key"
+      - name: order_ts_ist
+        description: "Order timestamp in IST."
+      - name: customer_key
+        description: "Surrogate key of the customer version valid at the time; -1 = Unknown."
+        data_tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: "ref('dim_customer')"
+                field: "customer_key"
+      - name: store_key
+        description: "Surrogate key of the store (WEB / APP rows for online); -1 = Unknown."
+        data_tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: "ref('dim_store')"
+                field: "store_key"
+      - name: channel
+        description: "Sales channel: STORE, WEB or APP."
+      - name: device_type
+        description: "Device used: pos, android, ios, mobile_web, desktop."
+      - name: order_status
+        description: "Current order status, upper-cased and trimmed."
+        data_tests:
+          - accepted_values:
+              arguments:
+                values: ["PLACED", "SHIPPED", "DELIVERED", "COMPLETED", "CANCELLED", "RETURNED", "RTO"]
+      - name: is_valid_order
+        description: "True when the order status is not CANCELLED and not RTO."
+      - name: is_fulfilled
+        description: "True when the order is COMPLETED (store) or DELIVERED (online)."
+      - name: promo_key
+        description: "Surrogate key of the promotion; -1 = code not in the promotions master; NULL = no promo."
+        data_tests:
+          - relationships:
+              arguments:
+                to: "ref('dim_promotion')"
+                field: "promo_key"
+      - name: promo_code
+        description: "Promotion code, upper-cased."
+      - name: item_count
+        description: "Number of valid lines on the order."
+      - name: units
+        description: "Units on valid lines."
+        data_tests:
+          - dbt_expectations.expect_column_values_to_be_between:
+              arguments:
+                min_value: 0
+      - name: gross_sales
+        description: "Sum of quantity x unit_price over valid lines."
+      - name: discounts
+        description: "Sum of line discounts over valid lines."
+      - name: net_sales
+        description: "gross_sales - discounts (headline revenue)."
+      - name: tax
+        description: "GST on valid lines."
+      - name: shipping_fee
+        description: "Shipping fee in INR."
+      - name: header_total
+        description: "Order header total as sent by the source (informational)."
+      - name: is_header_total_mismatch
+        description: "True when the header total differs from the sum of line totals plus shipping by more than 0.05."
+      - name: is_first_order
+        description: "True for the customer's first valid order."
+      - name: is_walk_in_or_guest
+        description: "True when the order had no customer_id."
+      - name: has_unknown_customer
+        description: "True when the order customer_id is not in the CRM (mapped to the Unknown customer)."
+      - name: _changed_at
+        description: "Incremental watermark: latest load time of any source row feeding this row."
+  - name: fct_payments
+    description: "One row per payment event. Incremental merge on payment_id."
+    columns:
+      - name: payment_id
+        description: "Payment event identifier."
+        data_tests:
+          - unique
+          - not_null
+      - name: order_id
+        description: "Order identifier."
+        data_tests:
+          - relationships:
+              arguments:
+                to: "ref('fct_orders')"
+                field: "order_id"
+      - name: date_key
+        description: "Date key YYYYMMDD of the fact date; -1 = Unknown."
+        data_tests:
+          - relationships:
+              arguments:
+                to: "ref('dim_date')"
+                field: "date_key"
+      - name: payment_ts_ist
+        description: "Payment timestamp in IST."
+      - name: payment_method
+        description: "Standard payment method: UPI, CARD, COD, NETBANKING, WALLET, CASH or BANK_TRANSFER."
+        data_tests:
+          - accepted_values:
+              arguments:
+                values: ["UPI", "CARD", "COD", "NETBANKING", "WALLET", "CASH", "BANK_TRANSFER"]
+      - name: is_method_inherited
+        description: "True when a refund had no method and took the method of the order's successful payment."
+      - name: payment_status
+        description: "SUCCESS, FAILED or REFUNDED."
+      - name: amount
+        description: "Payment amount in INR; refunds are negative."
+      - name: is_refund
+        description: "True for refund events."
+      - name: gateway
+        description: "Payment gateway."
+      - name: _changed_at
+        description: "Incremental watermark: latest load time of any source row feeding this row."
+  - name: fct_shipments
+    description: "One row per shipment with on-time flag against the promised date. Incremental merge on shipment_id."
+    columns:
+      - name: shipment_id
+        description: "Shipment identifier."
+        data_tests:
+          - unique
+          - not_null
+      - name: order_id
+        description: "Order identifier."
+        data_tests:
+          - relationships:
+              arguments:
+                to: "ref('fct_orders')"
+                field: "order_id"
+      - name: date_key
+        description: "Date key YYYYMMDD of the fact date; -1 = Unknown."
+        data_tests:
+          - relationships:
+              arguments:
+                to: "ref('dim_date')"
+                field: "date_key"
+      - name: carrier
+        description: "Courier, standard name."
+        data_tests:
+          - accepted_values:
+              arguments:
+                values: ["Delhivery", "Ekart", "BlueDart", "XpressBees", "Shadowfax"]
+      - name: tracking_number
+        description: "Courier tracking number."
+      - name: ship_to_city
+        description: "Destination city."
+      - name: shipped_ts_ist
+        description: "Ship timestamp (IST)."
+      - name: delivered_ts_ist
+        description: "Delivery timestamp (IST)."
+      - name: promised_date
+        description: "Promised delivery date."
+      - name: shipment_status
+        description: "DELIVERED, RTO (returned to origin) or IN_TRANSIT."
+      - name: data_issue_flag
+        description: "True when the shipment was delivered before it was shipped (timestamps not trusted)."
+      - name: delivery_days
+        description: "Days from ship date to delivery date (NULL if not delivered or data issue)."
+        data_tests:
+          - dbt_expectations.expect_column_values_to_be_between:
+              arguments:
+                min_value: 0
+      - name: is_on_time
+        description: "Delivered date (IST) <= promised date. NULL for in-transit, RTO and data-issue shipments (excluded from the rate)."
+      - name: _changed_at
+        description: "Incremental watermark: latest load time of any source row feeding this row."
+  - name: fct_returns
+    description: "One row per returned line. returns_value only for APPROVED returns, attributed to the original order date. Incremental merge on return_id."
+    columns:
+      - name: return_id
+        description: "Return identifier."
+        data_tests:
+          - unique
+          - not_null
+      - name: order_line_id
+        description: "Order line identifier (order_id-line)."
+      - name: order_id
+        description: "Order identifier."
+      - name: product_key
+        description: "Surrogate key of the product; -1 = Unknown product."
+        data_tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: "ref('dim_product')"
+                field: "product_key"
+      - name: return_date
+        description: "Return request date (IST)."
+      - name: return_requested_ts_ist
+        description: "Return request timestamp (IST)."
+      - name: order_date
+        description: "Order date in IST (reporting date)."
+      - name: order_date_key
+        description: "Date key YYYYMMDD of the original order date."
+        data_tests:
+          - relationships:
+              arguments:
+                to: "ref('dim_date')"
+                field: "date_key"
+      - name: reason
+        description: "Standard return reason code."
+        data_tests:
+          - accepted_values:
+              arguments:
+                values: ["SIZE_ISSUE", "DAMAGED", "WRONG_ITEM", "NOT_AS_DESCRIBED", "QUALITY", "CHANGED_MIND", "LATE_DELIVERY", "OTHER", "UNKNOWN"]
+      - name: return_reason_raw
+        description: "Return reason as sent by the returns portal."
+      - name: quantity_returned
+        description: "Units returned."
+        data_tests:
+          - dbt_expectations.expect_column_values_to_be_between:
+              arguments:
+                min_value: 1
+      - name: refund_amount
+        description: "Refund paid in INR."
+      - name: returns_value
+        description: "Value of APPROVED returns: (gross - discount) x quantity returned / quantity, attributed to the original order date."
+      - name: return_status
+        description: "APPROVED, REJECTED or PENDING."
+      - name: return_channel
+        description: "PICKUP, STORE or STORE_DROP."
+      - name: _changed_at
+        description: "Incremental watermark: latest load time of any source row feeding this row."
+  - name: fct_inventory_weekly
+    description: "One row per store x product x week; negative stock set to 0 and flagged."
+    data_tests:
+      - dbt_utils.unique_combination_of_columns:
+          arguments:
+            combination_of_columns: ["snapshot_date", "store_key", "product_key"]
+    columns:
+      - name: inventory_snapshot_id
+        description: "Surrogate key of snapshot_date + store_id + product_id."
+        data_tests:
+          - unique
+          - not_null
+      - name: snapshot_date
+        description: "Snapshot date (Monday)."
+      - name: date_key
+        description: "Date key YYYYMMDD of the fact date; -1 = Unknown."
+        data_tests:
+          - relationships:
+              arguments:
+                to: "ref('dim_date')"
+                field: "date_key"
+      - name: store_key
+        description: "Surrogate key of the store (WEB / APP rows for online); -1 = Unknown."
+        data_tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: "ref('dim_store')"
+                field: "store_key"
+      - name: product_key
+        description: "Surrogate key of the product; -1 = Unknown product."
+        data_tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: "ref('dim_product')"
+                field: "product_key"
+      - name: store_id
+        description: "Store identifier; WEB / APP for online channels in dims and facts."
+      - name: product_id
+        description: "Product identifier from the ERP."
+      - name: on_hand_qty
+        description: "Units on hand; negatives set to 0 (see has_negative_on_hand)."
+        data_tests:
+          - dbt_expectations.expect_column_values_to_be_between:
+              arguments:
+                min_value: 0
+      - name: on_hand_qty_raw
+        description: "Units on hand as sent by the WMS."
+      - name: has_negative_on_hand
+        description: "True when the WMS reported negative stock (set to 0)."
+      - name: on_order_qty
+        description: "Units on order."
+      - name: reorder_point
+        description: "Reorder point."
+      - name: is_stockout
+        description: "True when on hand is 0."
+      - name: is_below_reorder
+        description: "True when on hand is below the reorder point."
+  - name: fct_web_sessions
+    description: "One row per clickstream session with funnel steps. Incremental by event date (merge on session_id)."
+    columns:
+      - name: session_id
+        description: "Clickstream session identifier."
+        data_tests:
+          - unique
+          - not_null
+      - name: customer_key
+        description: "Surrogate key of the customer version valid at the time; -1 = Unknown."
+        data_tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: "ref('dim_customer')"
+                field: "customer_key"
+      - name: is_anonymous
+        description: "True when the session has no logged-in customer."
+      - name: anonymous_id
+        description: "Device-level anonymous visitor id."
+      - name: session_start_ist
+        description: "First event in the session (IST)."
+      - name: session_start_date
+        description: "Session start date (IST)."
+      - name: date_key
+        description: "Date key YYYYMMDD of the fact date; -1 = Unknown."
+        data_tests:
+          - relationships:
+              arguments:
+                to: "ref('dim_date')"
+                field: "date_key"
+      - name: session_end_ist
+        description: "Last event in the session (IST)."
+      - name: session_duration_sec
+        description: "Seconds between first and last event."
+        data_tests:
+          - dbt_expectations.expect_column_values_to_be_between:
+              arguments:
+                min_value: 0
+      - name: device
+        description: "Device: android, ios, mobile_web or desktop."
+      - name: utm_source
+        description: "Marketing source (first in the session; (none) when absent)."
+      - name: utm_medium
+        description: "Marketing medium."
+      - name: events
+        description: "Events in the session."
+      - name: page_views
+        description: "page_view events."
+      - name: product_views
+        description: "product_view events."
+      - name: add_to_carts
+        description: "add_to_cart events."
+      - name: has_reached_checkout
+        description: "True if the session had a begin_checkout event."
+      - name: has_purchased
+        description: "True if the session had a purchase event."
+      - name: order_id
+        description: "Order identifier."
+      - name: invalid_property_events
+        description: "Events in the session with malformed event_properties."
+      - name: _changed_at
+        description: "Incremental watermark: latest load time of any source row feeding this row."

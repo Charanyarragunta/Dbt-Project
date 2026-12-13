@@ -2,9 +2,49 @@ version: 2
 
 seeds:
   - name: state_region_mapping
-    description: Indian state name <-> 2-letter code <-> sales region.
+    description: "Indian state name <-> 2-letter code <-> sales region (analytics team)."
     columns:
-      - name: state_code
-        data_tests: [unique, not_null]
       - name: state_name
-        data_tests: [unique, not_null]
+        description: "State name from the state_region_mapping seed."
+        data_tests:
+          - unique
+          - not_null
+      - name: state_code
+        description: "Two-letter state code from the state_region_mapping seed."
+        data_tests:
+          - unique
+          - not_null
+      - name: region
+        description: "Sales region (North, South, East, West, Central; Online for WEB/APP)."
+  - name: raw_file_row_counts
+    description: "Expected data rows per source file (header excluded); drives the per-load row-count test."
+    columns:
+      - name: source_table
+        description: "RAW table name."
+      - name: source_file
+        description: "Stage path of the source file (as in _source_file)."
+      - name: expected_rows
+        description: "Data rows in the file (header excluded)."
+  - name: finance_control_totals
+    description: "Finance's control totals (INR, net of cancelled and RTO orders) used for sign-off."
+    columns:
+      - name: period
+        description: "Finance reporting period."
+      - name: load_state
+        description: "initial (before the delta load) or after_delta."
+      - name: start_date
+        description: "First day of the period / promotion."
+      - name: end_date
+        description: "Last day of the period / promotion."
+      - name: valid_orders
+        description: "Finance count of valid orders."
+      - name: gross_sales
+        description: "Sum of quantity x unit_price over valid lines."
+      - name: discounts
+        description: "Sum of line discounts over valid lines."
+      - name: net_sales
+        description: "gross_sales - discounts (headline revenue)."
+      - name: returns_value
+        description: "Value of APPROVED returns: (gross - discount) x quantity returned / quantity, attributed to the original order date."
+      - name: net_sales_after_returns
+        description: "net_sales - returns_value."

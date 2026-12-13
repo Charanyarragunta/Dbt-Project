@@ -1,7 +1,7 @@
 with source as (
 
     select * from {{ source('urbancart', 'customers') }}
-    {{ dedupe('customer_id', 'updated_at desc') }}
+    {{ dedupe('customer_id', 'try_to_timestamp_ntz(updated_at) desc, try_to_timestamp_ntz(_extracted_at) desc') }}
 
 ),
 
@@ -15,16 +15,16 @@ renamed as (
 
     select
         c.customer_id,
-        trim(c.first_name)                                        as first_name,
-        trim(c.last_name)                                         as last_name,
+        initcap(trim(c.first_name), ' ''-')                       as first_name,   -- proper case, keeps O'Brien / D'Souza
+        initcap(trim(c.last_name), ' ''-')                        as last_name,
         nullif(lower(trim(c.email)), '')                          as email,
         -- +91 9876543210 / 98765-43210 / 9876543210 -> 9876543210
         nullif(right(regexp_replace(c.phone, '[^0-9]', ''), 10), '') as phone_number,
         case
-            when upper(trim(c.gender)) in ('M', 'MALE')   then 'Male'
-            when upper(trim(c.gender)) in ('F', 'FEMALE') then 'Female'
-            when upper(trim(c.gender)) in ('O', 'OTHER')  then 'Other'
-            else 'Unknown'
+            when upper(trim(c.gender)) in ('M', 'MALE')   then 'M'
+            when upper(trim(c.gender)) in ('F', 'FEMALE') then 'F'
+            when upper(trim(c.gender)) in ('O', 'OTHER')  then 'O'
+            else 'U'
         end                                                       as gender,
         -- two formats in source: YYYY-MM-DD and DD/MM/YYYY; 1900-01-01 is a placeholder
         nullif(
