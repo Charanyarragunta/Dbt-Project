@@ -1,0 +1,194 @@
+version: 2
+
+# Known source-data issues are surfaced as flags (is_quantity_corrected, has_invalid_properties, ...) and
+# relationship tests at severity "warn": staging cleans and types, it does not drop rows.
+
+models:
+  - name: stg_urbancart__customers
+    description: One row per customer (exact duplicate rows removed). State standardised via the state_region_mapping seed.
+    columns:
+      - name: customer_id
+        data_tests: [unique, not_null]
+      - name: gender
+        data_tests:
+          - accepted_values:
+              arguments:
+                values: ['Male', 'Female', 'Other', 'Unknown']
+      - name: loyalty_tier
+        data_tests:
+          - accepted_values:
+              arguments:
+                values: ['Bronze', 'Silver', 'Gold', 'Platinum']
+      - name: account_status
+        data_tests:
+          - accepted_values:
+              arguments:
+                values: ['ACTIVE', 'INACTIVE', 'BLOCKED']
+      - name: state_code
+        description: NULL only if the raw state matched neither a code nor a name in the seed.
+        data_tests: [not_null]
+
+  - name: stg_urbancart__products
+    description: One row per product, latest version by updated_at. mrp / unit_cost parsed from text.
+    columns:
+      - name: product_id
+        data_tests: [unique, not_null]
+      - name: mrp
+        data_tests: [not_null]
+
+  - name: stg_urbancart__stores
+    columns:
+      - name: store_id
+        data_tests: [unique, not_null]
+      - name: store_status
+        data_tests:
+          - accepted_values:
+              arguments:
+                values: ['OPEN', 'CLOSED']
+
+  - name: stg_urbancart__promotions
+    columns:
+      - name: promo_code
+        data_tests: [unique, not_null]
+      - name: discount_type
+        data_tests:
+          - accepted_values:
+              arguments:
+                values: ['PCT', 'FLAT']
+
+  - name: stg_urbancart__sales_orders
+    description: One row per order, latest version by updated_at. Timestamps normalised to UTC; order_date_ist is the business date.
+    columns:
+      - name: order_id
+        data_tests: [unique, not_null]
+      - name: ordered_at_utc
+        data_tests: [not_null]
+      - name: channel
+        data_tests:
+          - accepted_values:
+              arguments:
+                values: ['STORE', 'WEB', 'APP']
+      - name: order_status
+        data_tests:
+          - accepted_values:
+              arguments:
+                values: ['PLACED', 'SHIPPED', 'DELIVERED', 'COMPLETED', 'CANCELLED', 'RETURNED', 'RTO']
+      - name: currency
+        data_tests:
+          - accepted_values:
+              arguments:
+                values: ['INR']
+      - name: customer_id
+        description: NULL = guest checkout.
+        data_tests:
+          - relationships:
+              arguments:
+                to: ref('stg_urbancart__customers')
+                field: customer_id
+              config:
+                severity: warn
+      - name: store_id
+        data_tests:
+          - relationships:
+              arguments:
+                to: ref('stg_urbancart__stores')
+                field: store_id
+
+  - name: stg_urbancart__sales_order_lines
+    description: One row per order line. quantity is corrected where the source had 0/negative (raw kept in quantity_raw).
+    columns:
+      - name: order_line_id
+        data_tests: [unique, not_null]
+      - name: quantity
+        data_tests:
+          - not_null
+          - dbt_utils.accepted_range:
+              arguments:
+                min_value: 1
+      - name: order_id
+        data_tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('stg_urbancart__sales_orders')
+                field: order_id
+      - name: product_id
+        data_tests:
+          - relationships:
+              arguments:
+                to: ref('stg_urbancart__products')
+                field: product_id
+              config:
+                severity: warn
+
+  - name: stg_urbancart__payments
+    columns:
+      - name: payment_id
+        data_tests: [unique, not_null]
+      - name: payment_method
+        data_tests:
+          - accepted_values:
+              arguments:
+                values: ['UPI', 'CREDIT_CARD', 'DEBIT_CARD', 'CARD', 'COD', 'CASH', 'NETBANKING', 'WALLET', 'UNKNOWN']
+      - name: payment_status
+        data_tests:
+          - accepted_values:
+              arguments:
+                values: ['SUCCESS', 'FAILED', 'REFUNDED']
+      - name: order_id
+        data_tests:
+          - relationships:
+              arguments:
+                to: ref('stg_urbancart__sales_orders')
+                field: order_id
+
+  - name: stg_urbancart__shipments
+    columns:
+      - name: shipment_id
+        data_tests: [unique, not_null]
+      - name: carrier
+        data_tests:
+          - accepted_values:
+              arguments:
+                values: ['Delhivery', 'Ekart', 'BlueDart', 'XpressBees', 'Shadowfax']
+      - name: order_id
+        data_tests:
+          - relationships:
+              arguments:
+                to: ref('stg_urbancart__sales_orders')
+                field: order_id
+
+  - name: stg_urbancart__returns
+    columns:
+      - name: return_id
+        data_tests: [unique, not_null]
+      - name: order_line_id
+        data_tests:
+          - relationships:
+              arguments:
+                to: ref('stg_urbancart__sales_order_lines')
+                field: order_line_id
+
+  - name: stg_urbancart__inventory_weekly_snapshot
+    columns:
+      - name: inventory_snapshot_id
+        data_tests: [unique, not_null]
+      - name: store_id
+        data_tests:
+          - relationships:
+              arguments:
+                to: ref('stg_urbancart__stores')
+                field: store_id
+
+  - name: stg_urbancart__web_events
+    description: One row per event_id. event_properties parsed to VARIANT; unparseable JSON flagged.
+    columns:
+      - name: event_id
+        data_tests: [unique, not_null]
+      - name: event_at_utc
+        data_tests: [not_null]
+      - name: event_name
+        data_tests:
+          - accepted_values:
+              arguments:
+                values: ['page_view', 'product_view', 'add_to_cart', 'begin_checkout', 'purchase']
