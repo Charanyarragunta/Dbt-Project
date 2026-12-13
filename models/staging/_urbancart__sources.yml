@@ -5,7 +5,6 @@ sources:
     description: Raw CSV extracts loaded with COPY INTO. Every source column is VARCHAR; typing happens in staging.
     database: URBANCART
     schema: RAW
-    loaded_at_field: _loaded_at
     tables:
       - name: customers
         identifier: CUSTOMERS
