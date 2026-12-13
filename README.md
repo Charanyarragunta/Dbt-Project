@@ -2,17 +2,25 @@
 
 Snowflake + dbt Cloud demo for UrbanCart, a fictional Indian omnichannel retailer (120 stores, web, app).
 
+## Environments and branches
+
+| | Branch | dbt Cloud environment | Snowflake database | Schemas |
+|---|---|---|---|---|
+| Source | - | - | `URBANCART` | `RAW` (read-only for dbt) |
+| Development | personal branch, e.g. `dev_sai` | Development (IDE) | `URBANCART_DEV` | `<dev schema>_STAGING`, `_INTERMEDIATE`, `_MARTS`, `_SEEDS` |
+| Production | `main` | Production (target name `prod`) | `URBANCART_PROD` | `STAGING`, `INTERMEDIATE`, `MARTS`, `SEEDS` |
+
+Workflow: build and test on your personal branch in the IDE -> PR into `main` -> merge -> production job builds `URBANCART_PROD`.
+Schema naming lives in `macros/generate_schema_name.sql`.
+
 ## Layers
 
-| Layer | Folder | Materialization | Schema (dev / prod) |
-|---|---|---|---|
-| Sources | `URBANCART.RAW` | raw tables, all VARCHAR | loaded by COPY INTO |
-| Staging | `models/staging` | view | `<dev>_STAGING` / `STAGING` |
-| Intermediate | `models/intermediate` | view | `<dev>_INTERMEDIATE` / `INTERMEDIATE` |
-| Marts | `models/marts` | table | `<dev>_MARTS` / `MARTS` |
-| Seeds | `seeds` | table | `<dev>_SEEDS` / `SEEDS` |
-
-Prod schema names apply when the dbt Cloud environment's target name is `prod` (see `macros/generate_schema_name.sql`).
+| Layer | Folder | Materialization |
+|---|---|---|
+| Staging | `models/staging` | view |
+| Intermediate | `models/intermediate` | view |
+| Marts | `models/marts` | table |
+| Seeds | `seeds` | table |
 
 ## Staging conventions
 
